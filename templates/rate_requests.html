@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rate Completed Requests – WasteWise</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+</head>
+<body class="bg-gray-50">
+    <div class="max-w-4xl mx-auto p-5">
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+            <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+                <h1 class="text-xl font-bold text-gray-800">Rate Your Completed Collections</h1>
+                <a href="{{ url_for('resident_dashboard') }}" class="text-sm text-emerald-600 hover:underline">← Back</a>
+            </div>
+            <div class="p-6">
+                {% if requests %}
+                    <p class="mb-4 text-gray-600">Help us improve by rating your experience.</p>
+                    <div class="space-y-4">
+                        {% for req in requests %}
+                        <div class="border rounded-lg p-4 flex justify-between items-center">
+                            <div>
+                                <p class="font-medium">Request #{{ req.id }} – {{ req.waste_type|title }}</p>
+                                <p class="text-sm text-gray-500">Completed: {{ req.created_at.strftime('%b %d, %Y') }}</p>
+                            </div>
+                            <a href="{{ url_for('view_request', request_id=req.id) }}" 
+                               class="bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition">
+                                Rate Now
+                            </a>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-gray-500 text-center py-8">You have no completed requests awaiting feedback.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</body>
+</html>

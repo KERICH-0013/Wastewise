@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Route Map – WasteWise Collector</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Leaflet CSS + JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    #map { height: 400px; border-radius: 0.75rem; }
+  </style>
+</head>
+<body class="bg-gray-50">
+<div class="max-w-4xl mx-auto p-5">
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+      <h1 class="text-xl font-bold text-gray-800">🗺️ Route Map – My Tasks</h1>
+      <a href="{{ url_for('collector_dashboard') }}" class="text-sm text-emerald-600 hover:underline">← Back</a>
+    </div>
+    <div class="p-4">
+      <!-- Simple map centered on Juja -->
+      <div id="map"></div>
+      <p class="text-xs text-gray-400 mt-2 text-center">
+        📍 Marker shows approximate Juja town location. Your pickup points are listed below.
+      </p>
+    </div>
+  </div>
+
+  <div class="mt-6 bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+    <h2 class="font-semibold text-gray-800 mb-2">Your assigned tasks</h2>
+    {% if tasks %}
+      <ul class="divide-y">
+        {% for task in tasks %}
+        <li class="py-2 flex justify-between items-center">
+          <div>
+            <span class="font-medium">#{{ task.id }} – {{ task.waste_type|title }}</span>
+            <p class="text-sm text-gray-500">{{ task.location }}</p>
+            {% if task.notes %}
+              <p class="text-xs text-gray-400">📝 {{ task.notes[:60] }}{% if task.notes|length > 60 %}…{% endif %}</p>
+            {% endif %}
+          </div>
+          <span class="text-xs text-gray-400">{{ task.preferred_date.strftime('%b %d, %I:%M %p') }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="text-gray-400 text-center">No assigned tasks yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+  // Initialize map at Juja town coordinates
+  var map = L.map('map').setView([-1.1049, 37.0123], 14);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> contributors'
+  }).addTo(map);
+  // Add a marker at Juja town center
+  L.marker([-1.1049, 37.0123]).addTo(map)
+    .bindPopup('📍 Juja Town<br>Your collection area')
+    .openPopup();
+</script>
+</body>
+</html>

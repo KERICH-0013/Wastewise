@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WasteWise – Resident Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Public+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+  <!-- Unified Top Bar (visible on all screen sizes) -->
+  <header class="sticky top-0 z-10 bg-white border-b border-gray-200 px-5 py-3 flex justify-between items-center shadow-sm">
+    <div class="flex items-center gap-2">
+      <span class="material-symbols-outlined text-emerald-700 text-2xl">recycling</span>
+      <span class="text-xl font-semibold text-emerald-700">WasteWise</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <!-- Bell icon with unread count -->
+      <a href="{{ url_for('messages') }}" class="relative">
+        <span class="material-symbols-outlined text-gray-500 hover:text-emerald-600 transition">notifications</span>
+        {% set unread_count = current_user.received_messages|selectattr('is_read', 'equalto', false)|list|length %}
+        {% if unread_count > 0 %}
+        <span class="absolute -top-1 -right-2 bg-red-500 text-white text-xs rounded-full px-1.5 py-0.5 min-w-[18px] text-center">{{ unread_count }}</span>
+        {% endif %}
+      </a>
+      <!-- Logout -->
+      <a href="{{ url_for('logout') }}" class="text-sm text-gray-500 hover:text-red-600 flex items-center gap-1 transition">
+        <span class="material-symbols-outlined text-base">logout</span>
+        <span class="hidden sm:inline">Logout</span>
+      </a>
+    </div>
+  </header>
+
+  <div class="flex min-h-screen">
+    <!-- Sidebar (desktop) -->
+    <aside class="hidden lg:flex flex-col w-64 bg-white border-r border-gray-200 p-5 fixed h-full">
+      <div class="mb-8">
+        <h1 class="text-2xl font-bold text-emerald-700">WasteWise</h1>
+        <p class="text-sm text-gray-500 mt-1">Resident Portal</p>
+      </div>
+      <nav class="flex-1 space-y-2">
+        <a href="#" class="flex items-center gap-3 px-3 py-2 bg-emerald-50 text-emerald-700 rounded-lg font-medium">
+          <span class="material-symbols-outlined">home</span> Dashboard
+        </a>
+        <a href="{{ url_for('my_requests') }}" class="flex items-center gap-3 px-3 py-2 text-gray-600 hover:bg-gray-50 rounded-lg">
+          <span class="material-symbols-outlined">inventory_2</span> My Requests
+        </a>
+        <a href="{{ url_for('my_requests') }}" class="flex items-center gap-3 px-3 py-2 text-gray-600 hover:bg-gray-50 rounded-lg">
+          <span class="material-symbols-outlined">map</span> Tracking
+        </a>
+        <a href="{{ url_for('messages') }}" class="flex items-center gap-3 px-3 py-2 text-gray-600 hover:bg-gray-50 rounded-lg">
+          <span class="material-symbols-outlined">chat</span> Messages
+        </a>
+        <!-- Rate link with pending count badge -->
+        <a href="{{ url_for('rate_requests') }}" class="flex items-center gap-3 px-3 py-2 text-gray-600 hover:bg-gray-50 rounded-lg relative">
+          <span class="material-symbols-outlined">star</span> Rate
+          {% set pending_count = current_user.requests|selectattr('status', 'equalto', 'completed')|list|selectattr('feedback', 'equalto', none)|list|length %}
+          {% if pending_count > 0 %}
+          <span class="absolute left-7 top-1 bg-red-500 text-white text-xs rounded-full px-1.5">{{ pending_count }}</span>
+          {% endif %}
+        </a>
+        <!-- Profile link -->
+        <a href="{{ url_for('profile') }}" class="flex items-center gap-3 px-3 py-2 text-gray-600 hover:bg-gray-50 rounded-lg">
+          <span class="material-symbols-outlined">person</span> Profile
+        </a>
+      </nav>
+      <div class="pt-6 border-t border-gray-200">
+        <a href="{{ url_for('logout') }}" class="flex items-center gap-3 px-3 py-2 text-red-600 hover:bg-red-50 rounded-lg">
+          <span class="material-symbols-outlined">logout</span> Logout
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="flex-1 lg:ml-64 p-5 pb-24">
+      <!-- Welcome -->
+      <div class="mb-6">
+        <h2 class="text-2xl font-bold text-gray-900">Welcome back, {{ current_user.full_name.split()[0] }}</h2>
+        <p class="text-gray-500">Your next scheduled pickup is tomorrow, 8:00 AM.</p>
+      </div>
+
+      <!-- Stats cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+          <div class="flex justify-between items-start mb-3">
+            <span class="material-symbols-outlined text-emerald-600">delete_sweep</span>
+            <span class="text-xs text-gray-400">Total completed</span>
+          </div>
+          <p class="text-3xl font-bold">
+            {{ current_user.requests|selectattr('status', 'equalto', 'completed')|list|length }}
+          </p>
+          <p class="text-sm text-gray-500">Completed pickups</p>
+        </div>
+        <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+          <div class="flex justify-between items-start mb-3">
+            <span class="material-symbols-outlined text-emerald-600">eco</span>
+            <span class="text-xs text-gray-400">Eco Score</span>
+          </div>
+          <p class="text-3xl font-bold">850</p>
+          <p class="text-sm text-gray-500">Eco points</p>
+        </div>
+        <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+          <div class="flex justify-between items-start mb-3">
+            <span class="material-symbols-outlined text-emerald-600">local_shipping</span>
+            <span class="text-xs text-gray-400">Nearest truck</span>
+          </div>
+          <p class="text-3xl font-bold">2.4 km</p>
+          <p class="text-sm text-gray-500">Truck #WW-402</p>
+        </div>
+      </div>
+
+      <!-- New request button (desktop) -->
+      <div class="mb-6 flex justify-end">
+        <a href="{{ url_for('submit_request') }}" class="bg-emerald-700 text-white px-5 py-2 rounded-lg flex items-center gap-2 hover:bg-emerald-800 transition shadow-sm">
+          <span class="material-symbols-outlined text-base">add_circle</span> New Request
+        </a>
+      </div>
+
+      <!-- Recent requests table -->
+      <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-200 flex justify-between items-center">
+          <h3 class="font-semibold text-gray-800">Recent Requests</h3>
+          <a href="{{ url_for('my_requests') }}" class="text-sm text-emerald-600 hover:underline">View all</a>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left">
+            <thead class="bg-gray-50 border-b border-gray-200">
+              <tr>
+                <th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">Type</th>
+                <th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">Date</th>
+                <th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">Status</th>
+                <th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">Payment</th>
+                <th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">Track</th>
+                <th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+              {% for req in current_user.requests|sort(attribute='created_at', reverse=True) %}
+              <tr>
+                <td class="px-5 py-3">
+                  <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-gray-500 text-base">
+                      {% if req.waste_type == 'household' %}delete_sweep
+                      {% elif req.waste_type == 'recyclable' %}recycling
+                      {% elif req.waste_type == 'electronic' %}devices
+                      {% else %}dangerous{% endif %}
+                    </span>
+                    {{ req.waste_type|title }}
+                  </div>
+                </td>
+                <td class="px-5 py-3 text-sm text-gray-600">{{ req.created_at.strftime('%b %d, %Y') }}</td>
+                <td class="px-5 py-3">
+                  <span class="inline-flex px-2 py-1 text-xs rounded-full 
+                    {% if req.status == 'pending' %}bg-amber-100 text-amber-700
+                    {% elif req.status == 'assigned' %}bg-blue-100 text-blue-700
+                    {% elif req.status == 'in_progress' %}bg-purple-100 text-purple-700
+                    {% elif req.status == 'completed' %}bg-emerald-100 text-emerald-700
+                    {% else %}bg-red-100 text-red-700{% endif %}">
+                    {{ req.status|title }}
+                  </span>
+                </td>
+                <!-- Payment column -->
+                <td class="px-5 py-3">
+                  {% if req.payment_status != 'paid' %}
+                    <!-- CORRECTED: use payment_page instead of pay_request -->
+                    <a href="{{ url_for('payment_page', request_id=req.id) }}" class="text-emerald-600 hover:text-emerald-800 flex items-center gap-1 text-sm">
+                      <span class="material-symbols-outlined text-base">payment</span> Pay Now
+                    </a>
+                  {% else %}
+                    <span class="text-green-600">Paid</span>
+                  {% endif %}
+                </td>
+                <td class="px-5 py-3">
+                  <a href="{{ url_for('track_request', request_id=req.id) }}" class="text-emerald-600 hover:text-emerald-800 flex items-center gap-1 text-sm">
+                    <span class="material-symbols-outlined text-base">location_on</span> Track
+                  </a>
+                </td>
+                <td class="px-5 py-3">
+                  <a href="{{ url_for('view_request', request_id=req.id) }}" class="material-symbols-outlined text-gray-400 hover:text-emerald-600">visibility</a>
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="6" class="px-5 py-8 text-center text-gray-400">
+                  You haven't submitted any requests yet.
+                  <a href="{{ url_for('submit_request') }}" class="text-emerald-600 underline ml-1">Create one</a>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Bottom nav (mobile only) -->
+  <nav class="fixed bottom-0 left-0 w-full bg-white border-t border-gray-200 flex justify-around py-2 lg:hidden shadow-lg">
+    <a href="#" class="flex flex-col items-center text-emerald-700"><span class="material-symbols-outlined">home</span><span class="text-xs">Home</span></a>
+    <a href="{{ url_for('submit_request') }}" class="flex flex-col items-center text-gray-500"><span class="material-symbols-outlined">add_circle</span><span class="text-xs">Request</span></a>
+    <a href="{{ url_for('rate_requests') }}" class="flex flex-col items-center text-gray-500 relative">
+      <span class="material-symbols-outlined">star</span>
+      {% set pending_count = current_user.requests|selectattr('status', 'equalto', 'completed')|list|selectattr('feedback', 'equalto', none)|list|length %}
+      {% if pending_count > 0 %}
+      <span class="absolute -top-1 -right-2 bg-red-500 text-white text-xs rounded-full px-1.5">{{ pending_count }}</span>
+      {% endif %}
+      <span class="text-xs">Rate</span>
+    </a>
+    <a href="{{ url_for('messages') }}" class="flex flex-col items-center text-gray-500"><span class="material-symbols-outlined">chat</span><span class="text-xs">Messages</span></a>
+    <a href="{{ url_for('profile') }}" class="flex flex-col items-center text-gray-500">
+      <span class="material-symbols-outlined">person</span><span class="text-xs">Profile</span>
+    </a>
+  </nav>
+
+  <!-- Floating action button (mobile) -->
+  <div class="fixed bottom-20 right-5 lg:hidden">
+    <a href="{{ url_for('submit_request') }}" class="bg-emerald-700 text-white p-4 rounded-full shadow-lg flex items-center justify-center">
+      <span class="material-symbols-outlined">add</span>
+    </a>
+  </div>
+
+  <!-- Improved Auto-refresh script: updates only status badges using API -->
+  <script>
+    function refreshStatuses() {
+      document.querySelectorAll('tbody tr').forEach(row => {
+        const trackLink = row.querySelector('a[href*="track_request"]');
+        if (!trackLink) return;
+        const requestId = trackLink.href.split('/').pop();
+        fetch('/api/request-status/' + requestId)
+          .then(res => res.json())
+          .then(data => {
+            if (data.status) {
+              const statusCell = row.querySelector('td:nth-child(3)');
+              const badge = statusCell.querySelector('span');
+              const newStatus = data.status;
+              let badgeClass = '';
+              if (newStatus === 'pending') badgeClass = 'bg-amber-100 text-amber-700';
+              else if (newStatus === 'assigned') badgeClass = 'bg-blue-100 text-blue-700';
+              else if (newStatus === 'in_progress') badgeClass = 'bg-purple-100 text-purple-700';
+              else if (newStatus === 'completed') badgeClass = 'bg-emerald-100 text-emerald-700';
+              else badgeClass = 'bg-red-100 text-red-700';
+              badge.className = 'inline-flex px-2 py-1 text-xs rounded-full ' + badgeClass;
+              badge.innerText = newStatus.charAt(0).toUpperCase() + newStatus.slice(1);
+            }
+          })
+          .catch(err => console.log('Status update failed:', err));
+      });
+    }
+    setInterval(refreshStatuses, 15000);
+    refreshStatuses();
+  </script>
+</body>
+</html>

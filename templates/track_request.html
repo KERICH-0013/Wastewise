@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Track Request #{{ request.id }} – WasteWise</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .status-timeline { position: relative; }
+    .status-step { transition: all 0.3s ease; }
+  </style>
+</head>
+<body class="bg-gray-50">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-gray-200 sticky top-0 z-10">
+    <div class="max-w-4xl mx-auto px-5 py-3 flex justify-between items-center">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-emerald-700">track_changes</span>
+        <span class="text-xl font-semibold text-emerald-700">Track Request #{{ request.id }}</span>
+      </div>
+      <a href="{{ url_for('resident_dashboard') }}" class="text-sm text-gray-500 hover:text-emerald-600 flex items-center gap-1">
+        <span class="material-symbols-outlined text-base">arrow_back</span> Back
+      </a>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-5 py-8">
+    <!-- Request summary card -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
+      <h2 class="text-xl font-bold text-gray-800 mb-4">Collection Details</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div><span class="text-gray-500 text-sm">Waste Type</span><p class="font-medium">{{ request.waste_type|title }}</p></div>
+        <div><span class="text-gray-500 text-sm">Pickup Location</span><p class="font-medium">{{ request.location }}</p></div>
+        <div><span class="text-gray-500 text-sm">Scheduled Date & Time</span><p class="font-medium">{{ request.preferred_date.strftime('%b %d, %Y at %I:%M %p') }}</p></div>
+        <div><span class="text-gray-500 text-sm">Submitted On</span><p class="font-medium">{{ request.created_at.strftime('%b %d, %Y') }}</p></div>
+        {% if request.notes %}
+        <div class="md:col-span-2"><span class="text-gray-500 text-sm">Additional Notes</span><p class="text-gray-600">{{ request.notes }}</p></div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Status timeline -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
+      <h3 class="text-lg font-semibold text-gray-800 mb-4">Current Status</h3>
+      <div class="relative">
+        <!-- Progress bar -->
+        <div class="overflow-hidden h-2 mb-4 text-xs flex rounded bg-gray-200">
+          <div id="status-progress" style="width: 0%;" class="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-emerald-600 transition-all duration-500"></div>
+        </div>
+        <!-- Status steps -->
+        <div class="flex justify-between text-center text-xs font-medium">
+          <div class="status-step w-1/5" data-step="pending">Pending</div>
+          <div class="status-step w-1/5" data-step="assigned">Assigned</div>
+          <div class="status-step w-1/5" data-step="in_progress">In Progress</div>
+          <div class="status-step w-1/5" data-step="completed">Completed</div>
+          <div class="status-step w-1/5" data-step="delayed">Delayed</div>
+        </div>
+        <div class="mt-4 text-center">
+          <span id="status-badge" class="inline-flex px-3 py-1 rounded-full text-sm font-medium
+            {% if request.status == 'pending' %}bg-amber-100 text-amber-700
+            {% elif request.status == 'assigned' %}bg-blue-100 text-blue-700
+            {% elif request.status == 'in_progress' %}bg-purple-100 text-purple-700
+            {% elif request.status == 'completed' %}bg-emerald-100 text-emerald-700
+            {% else %}bg-red-100 text-red-700{% endif %}">
+            {{ request.status|title }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Map placeholder (collector location - future) -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+      <h3 class="text-lg font-semibold text-gray-800 mb-3">Collector Location (Live)</h3>
+      <div id="map" style="height: 350px; border-radius: 0.5rem; background-color: #e5e7eb;"></div>
+      <p class="text-xs text-gray-400 mt-2 text-center">
+        <span class="material-symbols-outlined text-base align-middle">info</span>
+        Live tracking will appear here once your request is assigned to a collector.
+      </p>
+    </div>
+  </main>
+
+  <!-- Auto‑refresh script (updates status without reloading the whole page) -->
+  <script>
+    const statusSteps = ['pending', 'assigned', 'in_progress', 'completed', 'delayed'];
+    const progressMap = { pending: 20, assigned: 40, in_progress: 60, completed: 100, delayed: 100 };
+
+    function updateUI(requestId) {
+      fetch('/api/request-status/' + requestId)
+        .then(response => response.json())
+        .then(data => {
+          if (data.status) {
+            const newStatus = data.status;
+            // Update badge
+            const badge = document.getElementById('status-badge');
+            let badgeClass = '';
+            if (newStatus === 'pending') badgeClass = 'bg-amber-100 text-amber-700';
+            else if (newStatus === 'assigned') badgeClass = 'bg-blue-100 text-blue-700';
+            else if (newStatus === 'in_progress') badgeClass = 'bg-purple-100 text-purple-700';
+            else if (newStatus === 'completed') badgeClass = 'bg-emerald-100 text-emerald-700';
+            else badgeClass = 'bg-red-100 text-red-700';
+            badge.className = 'inline-flex px-3 py-1 rounded-full text-sm font-medium ' + badgeClass;
+            badge.innerText = newStatus.charAt(0).toUpperCase() + newStatus.slice(1);
+            
+            // Update progress bar
+            const progress = progressMap[newStatus] || 0;
+            document.getElementById('status-progress').style.width = progress + '%';
+            
+            // Highlight current step (optional)
+            document.querySelectorAll('.status-step').forEach(step => {
+              const stepVal = step.getAttribute('data-step');
+              if (stepVal === newStatus) {
+                step.classList.add('text-emerald-700', 'font-bold');
+                step.classList.remove('text-gray-400');
+              } else {
+                step.classList.remove('text-emerald-700', 'font-bold');
+                step.classList.add('text-gray-400');
+              }
+            });
+          }
+        })
+        .catch(err => console.log('Status update failed:', err));
+    }
+
+    // Initial highlight based on current status from server (set via template)
+    const currentStatus = "{{ request.status }}";
+    const progress = progressMap[currentStatus] || 0;
+    document.getElementById('status-progress').style.width = progress + '%';
+    document.querySelectorAll('.status-step').forEach(step => {
+      if (step.getAttribute('data-step') === currentStatus) {
+        step.classList.add('text-emerald-700', 'font-bold');
+      } else {
+        step.classList.add('text-gray-400');
+      }
+    });
+
+    // Poll every 15 seconds
+    setInterval(() => updateUI({{ request.id }}), 15000);
+
+    // Map placeholder (initially show a static OpenStreetMap with a default location in Juja)
+    var map = L.map('map').setView([-1.1049, 37.0123], 13);  // Coordinates near Juja
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> contributors'
+    }).addTo(map);
+    L.marker([-1.1049, 37.0123]).addTo(map)
+      .bindPopup('📍 Your location (Juja area)<br>Collector tracking will appear here when assigned.')
+      .openPopup();
+  </script>
+</body>
+</html>

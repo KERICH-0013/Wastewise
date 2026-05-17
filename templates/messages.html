@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Messages – WasteWise</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+</head>
+<body class="bg-gray-50 font-inter">
+  <div class="max-w-4xl mx-auto p-5">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+      <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+        <h1 class="text-xl font-bold text-gray-800">Messages</h1>
+        <a href="{{ url_for('resident_dashboard') }}" class="text-sm text-emerald-600 hover:underline">← Back</a>
+      </div>
+
+      <!-- Inbox -->
+      <div class="p-6">
+        <h2 class="text-lg font-semibold mb-4">Inbox</h2>
+        <div class="space-y-3">
+          {% for msg in received %}
+          <div class="border rounded-lg p-3 {% if not msg.is_read %}bg-emerald-50 border-emerald-200{% else %}bg-white{% endif %}">
+            <div class="flex justify-between items-start">
+              <div>
+                <span class="font-medium">{{ msg.sender.full_name }}</span>
+                <span class="text-xs text-gray-400 ml-2">{{ msg.created_at.strftime('%b %d, %I:%M %p') }}</span>
+                {% if msg.request %}
+                <span class="text-xs bg-gray-100 px-2 py-0.5 rounded-full ml-2">Request #{{ msg.request.id }}</span>
+                {% endif %}
+              </div>
+              <a href="{{ url_for('mark_message_read', message_id=msg.id) }}" class="text-xs text-emerald-600 hover:underline">Mark read</a>
+            </div>
+            <p class="mt-2 text-gray-700">{{ msg.message }}</p>
+          </div>
+          {% else %}
+          <p class="text-gray-400 text-center py-4">No messages yet.</p>
+          {% endfor %}
+        </div>
+
+        <h2 class="text-lg font-semibold mt-8 mb-4">Sent</h2>
+        <div class="space-y-3">
+          {% for msg in sent %}
+          <div class="border rounded-lg p-3 bg-gray-50">
+            <div class="flex justify-between">
+              <span class="font-medium">To: {{ msg.receiver.full_name }}</span>
+              <span class="text-xs text-gray-400">{{ msg.created_at.strftime('%b %d, %I:%M %p') }}</span>
+            </div>
+            <p class="mt-2 text-gray-700">{{ msg.message }}</p>
+          </div>
+          {% else %}
+          <p class="text-gray-400 text-center py-4">No sent messages.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

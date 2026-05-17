@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard – WasteWise</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+  </style>
+</head>
+<body class="bg-gray-50">
+
+<!-- Header -->
+<header class="bg-white border-b border-gray-200 sticky top-0 z-10">
+  <div class="px-5 py-3 flex justify-between items-center max-w-7xl mx-auto">
+    <div class="flex items-center gap-2">
+      <span class="material-symbols-outlined text-emerald-700 text-2xl">recycling</span>
+      <span class="text-xl font-semibold text-emerald-700">WasteWise</span>
+      <span class="ml-2 text-xs bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full">Admin</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <!-- Bell icon with unread count (links to messages) -->
+      <a href="{{ url_for('messages') }}" class="relative">
+        <span class="material-symbols-outlined text-gray-500 hover:text-emerald-600">notifications</span>
+        {% set unread_count = current_user.received_messages|selectattr('is_read', 'equalto', false)|list|length %}
+        {% if unread_count > 0 %}
+        <span class="absolute -top-1 -right-2 bg-red-500 text-white text-xs rounded-full px-1.5 py-0.5 min-w-[18px] text-center">{{ unread_count }}</span>
+        {% endif %}
+      </a>
+      <!-- Logout -->
+      <a href="{{ url_for('logout') }}" class="text-sm text-red-600 hover:text-red-700">Logout</a>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-5 py-6">
+  <!-- Stats cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 mb-8">
+    <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm"><div class="text-2xl font-bold text-gray-800">{{ total_requests }}</div><div class="text-sm text-gray-500">Total Requests</div></div>
+    <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm"><div class="text-2xl font-bold text-amber-600">{{ pending }}</div><div class="text-sm text-gray-500">Pending</div></div>
+    <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm"><div class="text-2xl font-bold text-blue-600">{{ assigned }}</div><div class="text-sm text-gray-500">Assigned</div></div>
+    <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm"><div class="text-2xl font-bold text-purple-600">{{ in_progress }}</div><div class="text-sm text-gray-500">In Progress</div></div>
+    <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm"><div class="text-2xl font-bold text-emerald-600">{{ completed }}</div><div class="text-sm text-gray-500">Completed</div></div>
+    <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm"><div class="text-2xl font-bold text-red-600">{{ delayed }}</div><div class="text-sm text-gray-500">Delayed</div></div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+      <h3 class="font-semibold text-gray-800 mb-2">Weekly Completions (Last 7 Days)</h3>
+      <canvas id="completionChart" height="200"></canvas>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+      <h3 class="font-semibold text-gray-800 mb-2">Requests by Waste Type</h3>
+      <canvas id="wasteTypeChart" height="200"></canvas>
+    </div>
+  </div>
+
+  <!-- Pending Requests (Assignment) -->
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-8">
+    <div class="px-6 py-4 border-b border-gray-200"><h2 class="text-lg font-semibold text-gray-800">📋 Pending Requests – Assign to Collector</h2></div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left">
+        <thead class="bg-gray-50 border-b">
+          <tr><th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">ID</th><th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">Type</th><th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">Resident</th><th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">Location</th><th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">Preferred Date</th><th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">Assign</th></tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          {% for req in pending_requests %}
+          <tr>
+            <td class="px-5 py-3 text-sm">{{ req.id }}</td>
+            <td class="px-5 py-3 text-sm capitalize">{{ req.waste_type }}</td>
+            <td class="px-5 py-3 text-sm">{{ req.resident.full_name }}</td>
+            <td class="px-5 py-3 text-sm">{{ req.location }}</td>
+            <td class="px-5 py-3 text-sm">{{ req.preferred_date.strftime('%b %d, %H:%M') }}</td>
+            <td class="px-5 py-3">
+              <form method="POST" action="{{ url_for('admin_assign_request') }}" class="flex gap-2">
+                <input type="hidden" name="request_id" value="{{ req.id }}">
+                <select name="collector_id" class="border border-gray-300 rounded-lg px-2 py-1 text-sm bg-white">
+                  <option value="">-- Select Collector --</option>
+                  {% for c in collector_data %}<option value="{{ c.id }}">{{ c.name }} ({{ c.active_count }} active)</option>{% endfor %}
+                </select>
+                <button type="submit" class="bg-emerald-600 text-white px-3 py-1 rounded-lg text-sm hover:bg-emerald-700">Assign</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="px-5 py-8 text-center text-gray-400">No pending requests.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Collectors & Workload + Management -->
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-8">
+    <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+      <h2 class="text-lg font-semibold text-gray-800">👥 Collectors – Workload Overview</h2>
+      <a href="{{ url_for('admin_manage_collectors') }}" class="text-emerald-600 text-sm hover:underline">Manage Collectors</a>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left">
+        <thead class="bg-gray-50 border-b">
+          <tr><th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">Name</th><th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">Email</th><th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">Phone</th><th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">Active Tasks</th><th class="px-5 py-3 text-xs font-medium text-gray-500 uppercase">Total Assigned</th></tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          {% for c in collector_data %}
+          <tr>
+            <td class="px-5 py-3 text-sm font-medium">{{ c.name }}</td>
+            <td class="px-5 py-3 text-sm">{{ c.email }}</td>
+            <td class="px-5 py-3 text-sm">{{ c.phone }}</td>
+            <td class="px-5 py-3 text-sm"><span class="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full text-xs">{{ c.active_count }}</span></td>
+            <td class="px-5 py-3 text-sm">{{ c.total_assigned }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="px-5 py-8 text-center text-gray-400">No collectors registered yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Export Reports Button -->
+  <div class="text-right">
+    <a href="{{ url_for('export_requests_csv') }}" class="inline-flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700">
+      <span class="material-symbols-outlined text-base">file_download</span> Export Requests (CSV)
+    </a>
+  </div>
+</main>
+
+<script>
+  fetch('/api/completion-trend')
+    .then(res => res.json())
+    .then(data => {
+      const ctx = document.getElementById('completionChart').getContext('2d');
+      new Chart(ctx, {
+        type: 'line',
+        data: { labels: ['6 days ago', '5 days ago', '4 days ago', '3 days ago', '2 days ago', 'Yesterday', 'Today'], datasets: [{ label: 'Completed Requests', data: data, borderColor: '#0f5238', backgroundColor: 'rgba(15,82,56,0.1)', fill: true, tension: 0.3 }] },
+        options: { responsive: true, maintainAspectRatio: true }
+      });
+    });
+
+  fetch('/api/waste-type-distribution')
+    .then(res => res.json())
+    .then(data => {
+      const ctx = document.getElementById('wasteTypeChart').getContext('2d');
+      new Chart(ctx, { type: 'pie', data: { labels: data.types, datasets: [{ data: data.counts, backgroundColor: ['#0f5238', '#2d6a4f', '#386380', '#ba1a1a'] }] } });
+    });
+</script>
+</body>
+</html>
