@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html><head>
+    <title>Add User</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+    <style>
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+    </style>
+</head>
+<body class="bg-gray-50">
+<div class="max-w-md mx-auto p-5">
+    <div class="bg-white rounded-xl p-6 shadow">
+        <h1 class="text-xl font-bold mb-4">Add New User</h1>
+        <form method="POST">
+            <div class="mb-3">
+                <label class="block text-sm font-medium">Full Name</label>
+                <input type="text" name="full_name" required class="w-full border rounded p-2">
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm font-medium">Email</label>
+                <input type="email" name="email" required class="w-full border rounded p-2">
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm font-medium">Phone</label>
+                <input type="text" name="phone" required class="w-full border rounded p-2">
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm font-medium">Role</label>
+                <select name="role" class="w-full border rounded p-2">
+                    <option value="resident">Resident</option>
+                    <option value="collector">Collector</option>
+                    <option value="business">Business</option>
+                </select>
+            </div>
+            <div class="mb-3 relative">
+                <label class="block text-sm font-medium">Password</label>
+                <input type="password" name="password" id="password" required class="w-full border rounded p-2 pr-10">
+                <button type="button" id="togglePassword" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-700">
+                    <span class="material-symbols-outlined">visibility</span>
+                </button>
+            </div>
+            <button type="submit" class="bg-emerald-600 text-white px-4 py-2 rounded">Create User</button>
+            <a href="{{ url_for('admin_manage_users') }}" class="ml-2 text-gray-500">Cancel</a>
+        </form>
+    </div>
+</div>
+<script>
+    const toggleBtn = document.getElementById('togglePassword');
+    const passwordInput = document.getElementById('password');
+    toggleBtn.addEventListener('click', function() {
+        const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+        passwordInput.setAttribute('type', type);
+        this.querySelector('span').textContent = type === 'password' ? 'visibility' : 'visibility_off';
+    });
+</script>
+</body>
+</html>

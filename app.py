@@ -134,27 +134,15 @@ def resident_dashboard():
         flash('Payment successful! Your request has been activated and assigned to a collector.', 'success')
     return render_template('resident_dashboard.html', user=current_user)
 
-# ------------------ UPDATED collector dashboard ------------------
 @app.route('/collector-dashboard')
 @login_required
 def collector_dashboard():
     if current_user.role != 'collector':
         flash('Access denied.', 'danger')
         return redirect(url_for('dashboard'))
-    # Paid and assigned tasks (auto-assigned after payment)
-    my_tasks = WasteRequest.query.filter_by(
-        collector_id=current_user.id,
-        payment_status='paid'
-    ).order_by(WasteRequest.preferred_date).all()
-    # Unpaid requests (information only – cannot claim)
-    unpaid_requests = WasteRequest.query.filter_by(
-        collector_id=None,
-        status='pending',
-        payment_status='pending'
-    ).order_by(WasteRequest.created_at).all()
-    return render_template('collector_dashboard.html',
-                           my_tasks=my_tasks,
-                           unpaid_requests=unpaid_requests)
+    my_tasks = WasteRequest.query.filter_by(collector_id=current_user.id, payment_status='paid').order_by(WasteRequest.preferred_date).all()
+    unpaid_requests = WasteRequest.query.filter_by(collector_id=None, status='pending', payment_status='pending').order_by(WasteRequest.created_at).all()
+    return render_template('collector_dashboard.html', my_tasks=my_tasks, unpaid_requests=unpaid_requests)
 
 @app.route('/business-dashboard')
 @login_required
@@ -220,6 +208,102 @@ def admin_assign_request():
         flash('Please select a collector.', 'danger')
     return redirect(url_for('admin_dashboard'))
 
+# ----------  Admin User Management (all roles) ----------
+@app.route('/admin/manage-users')
+@login_required
+def admin_manage_users():
+    if current_user.role != 'admin':
+        flash('Access denied.', 'danger')
+        return redirect(url_for('dashboard'))
+    role_filter = request.args.get('role', 'all')
+    if role_filter == 'resident':
+        users = User.query.filter_by(role='resident').all()
+    elif role_filter == 'collector':
+        users = User.query.filter_by(role='collector').all()
+    elif role_filter == 'business':
+        users = User.query.filter_by(role='business').all()
+    else:
+        users = User.query.all()
+    return render_template('admin_manage_users.html', users=users, current_filter=role_filter)
+
+@app.route('/admin/add-user', methods=['GET', 'POST'])
+@login_required
+def admin_add_user():
+    if current_user.role != 'admin':
+        flash('Access denied.', 'danger')
+        return redirect(url_for('dashboard'))
+    if request.method == 'POST':
+        full_name = request.form.get('full_name')
+        email = request.form.get('email')
+        phone = request.form.get('phone')
+        role = request.form.get('role')
+        password = request.form.get('password')
+        if not all([full_name, email, phone, role, password]):
+            flash('All fields required.', 'danger')
+            return redirect(url_for('admin_add_user'))
+        existing = User.query.filter_by(email=email).first()
+        if existing:
+            flash('Email already exists.', 'danger')
+            return redirect(url_for('admin_add_user'))
+        hashed = generate_password_hash(password)
+        new_user = User(
+            full_name=full_name,
+            email=email,
+            phone=phone,
+            location='Juja',
+            password_hash=hashed,
+            role=role
+        )
+        db.session.add(new_user)
+        db.session.commit()
+        flash(f'{role.capitalize()} {full_name} added successfully.', 'success')
+        return redirect(url_for('admin_manage_users'))
+    return render_template('admin_add_user.html')
+
+@app.route('/admin/edit-user/<int:id>', methods=['GET', 'POST'])
+@login_required
+def admin_edit_user(id):
+    if current_user.role != 'admin':
+        flash('Access denied.', 'danger')
+        return redirect(url_for('dashboard'))
+    user = User.query.get_or_404(id)
+    if user.id == current_user.id:
+        flash('You cannot edit your own account here. Use profile page.', 'warning')
+        return redirect(url_for('admin_manage_users'))
+    if request.method == 'POST':
+        user.full_name = request.form.get('full_name')
+        user.email = request.form.get('email')
+        user.phone = request.form.get('phone')
+        user.role = request.form.get('role')
+        new_password = request.form.get('password')
+        if new_password:
+            user.password_hash = generate_password_hash(new_password)
+        db.session.commit()
+        flash(f'User {user.full_name} updated.', 'success')
+        return redirect(url_for('admin_manage_users'))
+    return render_template('admin_edit_user.html', user=user)
+
+# ------  Delete user with message cleanup -
+@app.route('/admin/delete-user/<int:id>')
+@login_required
+def admin_delete_user(id):
+    if current_user.role != 'admin':
+        flash('Access denied.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    user = User.query.get_or_404(id)
+    if user.id == current_user.id:
+        flash('You cannot delete yourself.', 'danger')
+        return redirect(url_for('admin_manage_users'))
+    
+    # Delete all messages where user is sender or receiver (to avoid FK constraint)
+    Message.query.filter((Message.sender_id == user.id) | (Message.receiver_id == user.id)).delete()
+    
+    db.session.delete(user)
+    db.session.commit()
+    flash(f'User {user.full_name} deleted.', 'success')
+    return redirect(url_for('admin_manage_users'))
+
 # ---------- Admin API for charts ----------
 @app.route('/api/completion-trend')
 @login_required
@@ -245,7 +329,7 @@ def api_waste_type_distribution():
     counts = [r[1] for r in results]
     return jsonify({'types': types, 'counts': counts})
 
-# ---------- Admin Collector Management ----------
+# ---------- Admin Collector Management  ----------
 @app.route('/admin/manage-collectors')
 @login_required
 def admin_manage_collectors():
@@ -311,6 +395,7 @@ def admin_delete_collector(id):
     if collector.id == current_user.id:
         flash('Cannot delete yourself.', 'danger')
         return redirect(url_for('admin_manage_collectors'))
+    Message.query.filter((Message.sender_id == collector.id) | (Message.receiver_id == collector.id)).delete()
     db.session.delete(collector)
     db.session.commit()
     flash('Collector deleted.', 'success')
@@ -408,7 +493,6 @@ def initiate_payment(request_id):
     consumer_key = env_config('DARAJA_API_CONSUMER_KEY')
     consumer_secret = env_config('DARAJA_API_CONSUMER_SECRET')
     callback_url = env_config('CALLBACK_URL')
-    # Get access token
     auth_url = 'https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials'
     auth_response = requests.get(auth_url, auth=(consumer_key, consumer_secret))
     if auth_response.status_code != 200:
@@ -419,11 +503,9 @@ def initiate_payment(request_id):
     if not access_token:
         flash('Invalid access token from payment gateway.', 'danger')
         return redirect(url_for('payment_page', request_id=request_id))
-    # Generate password
     timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
     password_str = shortcode + passkey + timestamp
     password = base64.b64encode(password_str.encode()).decode()
-    # STK push
     stk_url = 'https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest'
     headers = {'Authorization': f'Bearer {access_token}', 'Content-Type': 'application/json'}
     payload = {
@@ -478,7 +560,7 @@ def mpesa_callback():
         db.session.commit()
     return jsonify({'ResultCode': 0, 'ResultDesc': 'Callback processed successfully'})
 
-# ---------- Fallback dummy payment (kept for reference, not used in UI) ----------
+# ---------- Fallback dummy payment ----------
 @app.route('/process-payment/<int:request_id>', methods=['POST'])
 @login_required
 def process_payment(request_id):
@@ -626,7 +708,6 @@ def route_map():
     tasks = WasteRequest.query.filter_by(collector_id=current_user.id).order_by(WasteRequest.preferred_date).all()
     return render_template('route_map.html', tasks=tasks)
 
-# ---------- UPDATED API endpoint to include payment_status ----------
 @app.route('/api/request-status/<int:request_id>')
 @login_required
 def api_request_status(request_id):

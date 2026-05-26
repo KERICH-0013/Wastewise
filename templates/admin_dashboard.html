@@ -24,7 +24,7 @@
       <span class="ml-2 text-xs bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full">Admin</span>
     </div>
     <div class="flex items-center gap-4">
-      <!-- Bell icon with unread count (links to messages) -->
+      <!-- Bell icon with unread count -->
       <a href="{{ url_for('messages') }}" class="relative">
         <span class="material-symbols-outlined text-gray-500 hover:text-emerald-600">notifications</span>
         {% set unread_count = current_user.received_messages|selectattr('is_read', 'equalto', false)|list|length %}
@@ -121,6 +121,19 @@
           {% endfor %}
         </tbody>
       </table>
+    </div>
+  </div>
+
+  <!-- User Management (All Users) -->
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-8">
+    <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+      <h2 class="text-lg font-semibold text-gray-800">👤 User Management</h2>
+      <a href="{{ url_for('admin_manage_users') }}" class="flex items-center gap-2 text-emerald-600 text-sm hover:underline">
+        <span class="material-symbols-outlined text-base">group</span> Manage Users
+      </a>
+    </div>
+    <div class="p-4 text-sm text-gray-500">
+      Manage all registered users (residents, collectors, businesses) – add, edit, or delete accounts.
     </div>
   </div>
 

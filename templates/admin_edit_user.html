@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html><head><title>Edit User</title><script src="https://cdn.tailwindcss.com"></script></head>
+<body class="bg-gray-50">
+<div class="max-w-md mx-auto p-5">
+    <div class="bg-white rounded-xl p-6">
+        <h1 class="text-xl font-bold mb-4">Edit User</h1>
+        <form method="POST">
+            <div class="mb-3">
+                <label class="block text-sm font-medium">Full Name</label>
+                <input type="text" name="full_name" value="{{ user.full_name }}" required class="w-full border rounded p-2">
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm font-medium">Email</label>
+                <input type="email" name="email" value="{{ user.email }}" required class="w-full border rounded p-2">
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm font-medium">Phone</label>
+                <input type="text" name="phone" value="{{ user.phone }}" required class="w-full border rounded p-2">
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm font-medium">Role</label>
+                <select name="role" class="w-full border rounded p-2">
+                    <option value="resident" {% if user.role == 'resident' %}selected{% endif %}>Resident</option>
+                    <option value="collector" {% if user.role == 'collector' %}selected{% endif %}>Collector</option>
+                    <option value="business" {% if user.role == 'business' %}selected{% endif %}>Business</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm font-medium">New Password (leave blank to keep current)</label>
+                <input type="password" name="password" class="w-full border rounded p-2">
+            </div>
+            <button type="submit" class="bg-emerald-600 text-white px-4 py-2 rounded">Update User</button>
+            <a href="{{ url_for('admin_manage_users') }}" class="ml-2 text-gray-500">Cancel</a>
+        </form>
+    </div>
+</div>
+</body>
+</html>
